@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050a14">
+<title>{% block title %}crackAI — Holographic House Planner{% endblock %}</title>
+<link rel="preload" href="{{ url_for('static', filename='fonts/space-grotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ url_for('static', filename='fonts/inter.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<!-- Ambient animated hologram background -->
+<div class="bg-stage" aria-hidden="true">
+  <div class="bg-blob bg-blob--cyan"></div>
+  <div class="bg-blob bg-blob--violet"></div>
+  <div class="bg-blob bg-blob--amber"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-vignette"></div>
+</div>
+
+<!-- Subtle liquid-glass edge refraction filter (SVG fallback-safe) -->
+<svg class="svg-filters" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="glass-refract" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.014 0.02" numOctaves="2" seed="7" result="noise"/>
+      <feGaussianBlur in="noise" stdDeviation="2.5" result="softNoise"/>
+      <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<header class="site-header glass-nav">
+  <div class="header-inner">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark brand-mark--hammer" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="32" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="goldTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fff4b8"/>
+              <stop offset="45%" stop-color="#f5c451"/>
+              <stop offset="100%" stop-color="#b87810"/>
+            </linearGradient>
+            <linearGradient id="goldFront" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffe58f"/>
+              <stop offset="50%" stop-color="#d49b27"/>
+              <stop offset="100%" stop-color="#7c4f08"/>
+            </linearGradient>
+            <linearGradient id="goldSide" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#8a5a0d"/>
+              <stop offset="100%" stop-color="#3e2604"/>
+            </linearGradient>
+            <linearGradient id="handleGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#6f430b"/>
+              <stop offset="45%" stop-color="#d9a13b"/>
+              <stop offset="100%" stop-color="#4d2e06"/>
+            </linearGradient>
+            <filter id="boltGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="1.4" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Subtle ambient lightning arc behind hammer -->
+          <path d="M10 10L6 16L11 17L7 23" stroke="#67e8f9" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#boltGlow)" opacity="0.9"/>
+          <path d="M38 9L42 15L37 16L41 22" stroke="#ffe58f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#boltGlow)" opacity="0.95"/>
+          <!-- 3D Handle -->
+          <path d="M21 25L27 25L26 42L22 42Z" fill="url(#handleGrad)" stroke="#ffe58f" stroke-width="0.6"/>
+          <path d="M21.5 29H26.5M21.7 33H26.3M21.9 37H26.1" stroke="#3b2203" stroke-width="0.9" opacity="0.8"/>
+          <!-- Pommel cap -->
+          <ellipse cx="24" cy="43" rx="3.2" ry="1.6" fill="url(#goldTop)" stroke="#7c4f08" stroke-width="0.5"/>
+          <!-- 3D Hammer Head: Top bevel face -->
+          <polygon points="10,12 16,7 32,7 38,12 34,15 14,15" fill="url(#goldTop)" stroke="#fff4b8" stroke-width="0.6" stroke-linejoin="round"/>
+          <!-- 3D Hammer Head: Front face -->
+          <polygon points="14,15 34,15 34,25 14,25" fill="url(#goldFront)" stroke="#ffe58f" stroke-width="0.6" stroke-linejoin="round"/>
+          <!-- 3D Hammer Head: Left angled bevel -->
+          <polygon points="10,12 14,15 14,25 10,22" fill="url(#goldSide)" stroke="#d49b27" stroke-width="0.5" stroke-linejoin="round"/>
+          <!-- 3D Hammer Head: Right angled bevel -->
+          <polygon points="38,12 34,15 34,25 38,22" fill="url(#goldSide)" stroke="#d49b27" stroke-width="0.5" stroke-linejoin="round"/>
+          <!-- Engraved glowing lightning bolt on front face -->
+          <path d="M25.5 16L21.5 20.4H24.2L22.5 24.2L26.8 19.6H24L25.5 16Z" fill="#e0f9ff" stroke="#22d3ee" stroke-width="0.45" filter="url(#boltGlow)"/>
+          <!-- Bottom edge rim highlight -->
+          <line x1="14" y1="25" x2="34" y2="25" stroke="#fff4b8" stroke-width="0.6" opacity="0.6"/>
+        </svg>
+      </span>
+      <span class="brand-copy">
+        <strong class="brand-name">crackAI</strong>
+        <span class="brand-sub">House planning &amp; cost estimate</span>
+      </span>
+    </a>
+    <nav class="header-nav" aria-label="Primary">
+      <a class="nav-link{% if request.endpoint == 'index' %} is-active{% endif %}" href="{{ url_for('index') }}">Planner</a>
+      {% block header_actions %}{% endblock %}
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  {% block body %}{% endblock %}
+  <footer class="site-footer">
+    <p class="note glass-subtle">{{ disclaimer }}</p>
+  </footer>
+</main>
+
+<!-- Blueprint loading overlay shown on form submission -->
+<div class="loading-overlay" id="loadingOverlay" hidden role="status" aria-live="polite" aria-label="Generating estimate">
+  <div class="loading-card glass">
+    <svg class="bp-loader" viewBox="0 0 180 130" width="180" height="130" fill="none" aria-hidden="true">
+      <path class="bp-grid-line" d="M15 110H165M30 95H150M45 80H135" stroke="currentColor" stroke-width="0.6" opacity="0.25"/>
+      <path class="bp-draw" d="M35 102V58L90 26L145 58V102H35Z" stroke="#22d3ee" stroke-width="2" stroke-linejoin="round"/>
+      <path class="bp-draw bp-delay-1" d="M35 58L90 82L145 58" stroke="#8b5cf6" stroke-width="1.6" stroke-linejoin="round"/>
+      <path class="bp-draw bp-delay-1" d="M90 82V102" stroke="#22d3ee" stroke-width="1.6"/>
+      <rect class="bp-draw bp-delay-2" x="52" y="72" width="18" height="18" stroke="#f59e0b" stroke-width="1.5"/>
+      <rect class="bp-draw bp-delay-2" x="110" y="72" width="18" height="18" stroke="#f59e0b" stroke-width="1.5"/>
+      <path class="bp-draw bp-delay-2" d="M90 26V52" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="3 3"/>
+    </svg>
+    <p class="loading-title">Drafting your blueprint&hellip;</p>
+    <p class="loading-sub">Calculating setbacks, room zoning &amp; material BOQ</p>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

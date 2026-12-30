@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}crackAI — Estimate #{{ pid }}{% endblock %}
+{% block header_actions %}
+<a class="btn btn-amber btn-sm" href="{{ url_for('pdf', project_id=pid) }}">Download PDF</a>
+{% endblock %}
+
+{% block body %}
+<section class="result-hero">
+  <div>
+    <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Preliminary Cost &amp; Zoning Model</div>
+    <h1 class="hero-title">Estimate #{{ pid }}</h1>
+    <div class="result-tags">
+      <span class="tag-pill">{{ d.location }}</span>
+      <span class="tag-pill">{{ "%.0f"|format(d.length) }} × {{ "%.0f"|format(d.width) }} ft</span>
+      <span class="tag-pill">{{ d.floors }} floor(s)</span>
+      <span class="tag-pill">{{ d.bedrooms }} bed · {{ d.bathrooms }} bath</span>
+      <span class="tag-pill">{{ d.wall_type }}</span>
+      <span class="tag-pill">{{ d.finish_level }} finish</span>
+    </div>
+  </div>
+  <div class="result-cta">
+    <a class="btn btn-amber" href="{{ url_for('pdf', project_id=pid) }}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download PDF report
+    </a>
+    <a class="btn btn-secondary" href="{{ url_for('index') }}">New estimate</a>
+  </div>
+</section>
+
+<!-- Preserved Plot & Built-up area summary -->
+<section class="glass area-summary reveal">
+  <div class="area-block">
+    <span class="area-label">Plot (land)</span>
+    <span class="area-value">{{ "%.0f"|format(d.length * d.width) }} sq ft ({{ "%.2f"|format(d.plot_cents) }} cents)</span>
+    <span class="area-sub">Rectangular plot footprint</span>
+  </div>
+  <div class="area-block">
+    <span class="area-label">House built-up area, all floors</span>
+    <span class="area-value">{{ "%.0f"|format(d.area) }} sq ft ({{ "%.0f"|format(d.area / d.floors) }} sq ft per floor)</span>
+    <span class="area-sub">Costs are based on this area.</span>
+  </div>
+</section>
+
+<!-- Cost KPI cards with count-up + 3D tilt -->
+<section class="stats-grid" aria-label="Cost breakdown">
+  <article class="glass glass-refract-edge stat-card stat-card--total reveal" data-tilt>
+    <small class="stat-label">Total (rule-based)</small>
+    <strong class="stat-value" data-count-inr="{{ r.total|round(0, 'common')|int }}">{{ r.total|inr }}</strong>
+    <span class="stat-share">{{ (r.total / d.area)|inr }} / sq ft</span>
+  </article>
+  <article class="glass stat-card reveal" data-tilt>
+    <small class="stat-label">Material</small>
+    <strong class="stat-value" data-count-inr="{{ r.material|round(0, 'common')|int }}">{{ r.material|inr }}</strong>
+    <span class="stat-share">{{ "%.1f"|format(100 * r.material / r.total) }}% of total</span>
+  </article>
+  <article class="glass stat-card reveal" data-tilt>
+    <small class="stat-label">Labour</small>
+    <strong class="stat-value" data-count-inr="{{ r.labour|round(0, 'common')|int }}">{{ r.labour|inr }}</strong>
+    <span class="stat-share">{{ "%.1f"|format(100 * r.labour / r.total) }}% of total</span>
+  </article>
+  <article class="glass stat-card reveal" data-tilt>
+    <small class="stat-label">Other</small>
+    <strong class="stat-value" data-count-inr="{{ r.other|round(0, 'common')|int }}">{{ r.other|inr }}</strong>
+    <span class="stat-share">{{ "%.1f"|format(100 * r.other / r.total) }}% of total</span>
+  </article>
+</section>
+
+<!-- ML comparison -->
+<section class="glass-subtle ml-strip reveal">
+  <p>ML comparison: <strong>{{ ml.total|inr }}</strong> (ridge regression on {{ ml.records }} synthetic records; cross-validation error about {{ ml.mae|inr }}). This does not indicate real-world accuracy.</p>
+</section>
+
+<!-- Budget Meter -->
+{% if d.budget %}
+{% set fits = r.total <= d.budget %}
+{% set ratio = (r.total / d.budget) if d.budget else 0 %}
+<section class="glass budget-card {{ 'is-ok' if fits else 'is-over' }} reveal" data-budget-ratio="{{ '%.4f'|format(ratio if ratio < 1 else 1) }}">
+  <div class="budget-head">
+    <span class="budget-status">
+      {% if fits %}Within your budget of {{ d.budget|inr }}{% else %}Over your budget of {{ d.budget|inr }} by {{ (r.total - d.budget)|inr }}{% endif %}
+    </span>
+    <span class="field-hint">{{ "%.0f"|format(ratio * 100) }}% of budget</span>
+  </div>
+  <div class="budget-track" role="progressbar" aria-valuenow="{{ (ratio * 100)|round|int }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="budget-fill" id="budgetFill"></div>
+  </div>
+  {% if not fits and tips %}
+  <div class="tips-grid">
+    {% for t in tips %}
+    <div class="tip-card {{ 'is-fits' if t.fits }}">
+      <span class="tip-label">{{ t.label }}</span>
+      <div class="tip-cost">
+        <span>{{ t.total|inr }}</span>
+        {% if t.fits %}<span class="tip-fits-badge">Fits</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Charts: Donut + Stage Bar Chart -->
+<section class="charts-grid reveal" id="chartsSection"
+  data-material="{{ r.material|round(2) }}"
+  data-labour="{{ r.labour|round(2) }}"
+  data-other="{{ r.other|round(2) }}"
+  data-total="{{ r.total|round(2) }}">
+  <article class="glass section-card" style="margin-bottom:0;">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Cost split</h2>
+        <p class="section-sub">Material vs labour vs other</p>
+      </div>
+    </div>
+    <div class="donut-wrap">
+      <svg class="donut-svg" viewBox="0 0 200 200" role="img" aria-label="Cost split donut chart">
+        <circle cx="100" cy="100" r="72" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="26"/>
+        <circle id="donutMat" class="donut-seg" cx="100" cy="100" r="72" stroke="#22d3ee"/>
+        <circle id="donutLab" class="donut-seg" cx="100" cy="100" r="72" stroke="#8b5cf6"/>
+        <circle id="donutOth" class="donut-seg" cx="100" cy="100" r="72" stroke="#f59e0b"/>
+        <text x="100" y="96" text-anchor="middle" fill="#a6b7d4" font-size="11" font-family="Inter, sans-serif">TOTAL</text>
+        <text x="100" y="116" text-anchor="middle" fill="#fbbf24" font-size="14" font-weight="700" font-family="Space Grotesk, sans-serif">{{ r.total|inr }}</text>
+      </svg>
+      <ul class="donut-legend">
+        <li><span class="legend-dot" style="background:#22d3ee;"></span><span>Material</span><span class="legend-val">{{ "%.0f"|format(100 * r.material / r.total) }}%</span></li>
+        <li><span class="legend-dot" style="background:#8b5cf6;"></span><span>Labour</span><span class="legend-val">{{ "%.0f"|format(100 * r.labour / r.total) }}%</span></li>
+        <li><span class="legend-dot" style="background:#f59e0b;"></span><span>Other</span><span class="legend-val">{{ "%.0f"|format(100 * r.other / r.total) }}%</span></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="glass section-card" style="margin-bottom:0;">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Material cost by stage</h2>
+        <p class="section-sub">Share of construction material bill</p>
+      </div>
+    </div>
+    <div class="stage-bars" id="stageBars"></div>
+  </article>
+</section>
+
+<!-- Interactive Schematic Floor Plan & Isometric 3D View -->
+<section class="glass section-card reveal">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Schematic floor plan</h2>
+      <p class="section-sub">Room zoning only: doors, windows, corridors and structure are not drawn.</p>
+    </div>
+    <div class="plan-controls">
+      <div class="tab-group" role="tablist" aria-label="Floor selector">
+        {% for plan in r.layout.plans %}
+        <button type="button" class="tab-btn{% if loop.first %} is-active{% endif %}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" data-floor-tab="{{ plan.level }}">Floor {{ plan.level }}</button>
+        {% endfor %}
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-floor-tab="iso">3D Iso</button>
+      </div>
+      <div class="tab-group" id="zoomControls" aria-label="Zoom controls">
+        <button type="button" class="tab-btn" id="zoomOutBtn" title="Zoom out" aria-label="Zoom out">&minus;</button>
+        <button type="button" class="tab-btn" id="zoomResetBtn" title="Reset zoom" aria-label="Reset zoom">100%</button>
+        <button type="button" class="tab-btn" id="zoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+  </div>
+
+  {% for w in r.layout.warnings %}
+  <div class="alert alert-warn" role="alert">{{ w }}</div>
+  {% endfor %}
+
+  <div class="plan-stage" id="planStage">
+    {% for plan in r.layout.plans %}
+    <div class="plan-panel" data-floor-panel="{{ plan.level }}" {% if not loop.first %}hidden{% endif %}>
+      <div class="plan-zoom-inner">
+        <svg class="plan-svg" viewBox="-1.4 -1.4 {{ r.layout.width + 2.8 }} {{ r.layout.depth + 2.8 }}" role="img" aria-label="Floor {{ plan.level }} plan">
+          {% for room in plan.rooms %}
+          <g class="room-group" tabindex="0"
+             data-room-name="{{ room.name }}"
+             data-room-dims="{{ '%.1f'|format(room.w) }} × {{ '%.1f'|format(room.h) }} ft"
+             data-room-area="{{ '%.0f'|format(room.w * room.h) }} sq ft"
+             data-room-floor="Floor {{ plan.level }}">
+            <rect class="room-rect is-draw"
+                  x="{{ room.x }}" y="{{ room.y }}"
+                  width="{{ room.w }}" height="{{ room.h }}"
+                  style="animation-delay: {{ loop.index0 * 0.09 }}s"/>
+            <text class="room-name" x="{{ room.x + room.w / 2 }}" y="{{ room.y + room.h / 2 - 0.15 }}">{{ room.name }}</text>
+            <text class="room-dim" x="{{ room.x + room.w / 2 }}" y="{{ room.y + room.h / 2 + 1.45 }}">{{ "%.1f"|format(room.w) }} × {{ "%.1f"|format(room.h) }}</text>
+          </g>
+          {% endfor %}
+        </svg>
+      </div>
+    </div>
+    {% endfor %}
+
+    <!-- Isometric 3D stacked view -->
+    <div class="iso-stage" id="isoView" hidden aria-label="Isometric 3D floor stack">
+      <div class="iso-stack">
+        {% for plan in r.layout.plans %}
+        <div class="iso-floor" style="--lvl: {{ plan.level }};">
+          <span class="iso-floor-label">L{{ plan.level }}</span>
+          {% for room in plan.rooms %}
+          <div class="iso-room"
+               style="left: {{ '%.2f'|format(100 * room.x / r.layout.width) }}%;
+                      top: {{ '%.2f'|format(100 * room.y / r.layout.depth) }}%;
+                      width: {{ '%.2f'|format(100 * room.w / r.layout.width) }}%;
+                      height: {{ '%.2f'|format(100 * room.h / r.layout.depth) }}%;">
+            <span>{{ room.name }}</span>
+          </div>
+          {% endfor %}
+          <div class="iso-wall iso-wall--front" aria-hidden="true"></div>
+          <div class="iso-wall iso-wall--side" aria-hidden="true"></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="room-tooltip" id="roomTooltip" hidden></div>
+  </div>
+</section>
+
+<!-- Materials Table with Filter Chips, Search & Sorting -->
+<section class="glass section-card reveal">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Materials by stage</h2>
+      <p class="section-sub">Filter by construction stage, search items, or sort any column.</p>
+    </div>
+  </div>
+
+  <div class="table-toolbar">
+    <div class="filter-chips" id="stageChips" role="group" aria-label="Filter by stage">
+      <button type="button" class="chip-btn is-active" data-stage="all">All stages</button>
+    </div>
+    <input type="search" class="input-control table-search" id="materialSearch" placeholder="Search materials&hellip;" aria-label="Search materials">
+  </div>
+
+  <div class="table-scroll">
+    <table class="boq-table" id="materialsTable">
+      <thead>
+        <tr>
+          <th><button type="button" class="sort-btn" data-sort="stage">Stage <span class="sort-ind">&#8597;</span></button></th>
+          <th><button type="button" class="sort-btn" data-sort="material">Material <span class="sort-ind">&#8597;</span></button></th>
+          <th class="num"><button type="button" class="sort-btn" data-sort="quantity">Quantity <span class="sort-ind">&#8597;</span></button></th>
+          <th>Unit</th>
+          <th class="num"><button type="button" class="sort-btn" data-sort="cost">Cost <span class="sort-ind">&#8597;</span></button></th>
+        </tr>
+      </thead>
+      <tbody id="materialsBody">
+        {% for row in r.rows %}
+        <tr data-stage="{{ row.stage }}"
+            data-material="{{ row.material }}"
+            data-quantity="{{ row.quantity }}"
+            data-cost="{{ row.cost }}">
+          <td><span class="stage-pill">{{ row.stage }}</span></td>
+          <td>{{ row.material }}</td>
+          <td class="num">{{ "{:,}".format(row.quantity) }}</td>
+          <td>{{ row.unit }}</td>
+          <td class="num cost-cell">{{ row.cost|inr }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="table-empty" id="tableEmpty" hidden>No materials match your filter.</div>
+  </div>
+</section>
+{% endblock %}

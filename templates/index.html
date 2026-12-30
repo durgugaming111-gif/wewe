@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}crackAI — Plan Your House{% endblock %}
+{% block body %}
+<section class="hero">
+  <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Architect's Hologram Estimator</div>
+  <h1 class="hero-title">Describe your plot and house</h1>
+  <p class="hero-sub">Generate schematic room zoning, material quantities, and a preliminary construction cost estimate in three quick steps.</p>
+</section>
+
+{% if error %}
+<div class="alert alert-error" role="alert" id="serverErrorBanner" data-error="{{ error }}">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  <span>{{ error }}</span>
+</div>
+{% endif %}
+
+<div class="wizard-grid">
+  <form method="post" class="glass glass-refract-edge wizard-card" id="estimateForm" novalidate>
+    <!-- Sliding 3-step progress bar -->
+    <div class="wizard-progress">
+      <div class="step-tabs" role="tablist" aria-label="Estimate steps">
+        <button type="button" class="step-tab is-active" role="tab" aria-selected="true" data-step-target="1">
+          <span class="step-num">1</span>
+          <span class="step-label">Land</span>
+        </button>
+        <button type="button" class="step-tab" role="tab" aria-selected="false" data-step-target="2">
+          <span class="step-num">2</span>
+          <span class="step-label">House</span>
+        </button>
+        <button type="button" class="step-tab" role="tab" aria-selected="false" data-step-target="3">
+          <span class="step-num">3</span>
+          <span class="step-label">Finish &amp; budget</span>
+        </button>
+      </div>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- STEP 1: LAND -->
+    <fieldset class="wizard-step" data-step="1">
+      <legend class="step-heading">Land (rectangular plot)</legend>
+      <p class="step-desc">Enter plot dimensions and district. Watch the live setback preview resize as you type.</p>
+      <div class="field-grid">
+        <div class="field field-full">
+          <label class="field-label" for="length">
+            <span>Length (front to back)</span>
+            <span class="field-hint" data-unit-label>ft</span>
+          </label>
+          <div class="slider-pair">
+            <input type="range" class="holo-range" id="lengthRange" min="20" max="200" step="1" value="{{ v.get('length', '60') }}" data-sync="length" aria-label="Plot length slider">
+            <input class="input-control" type="number" name="length" id="length" value="{{ v.get('length', '') }}" step="any" min="0" required>
+          </div>
+          <span class="inline-error" data-err="length"></span>
+        </div>
+
+        <div class="field field-full">
+          <label class="field-label" for="width">
+            <span>Width (road side)</span>
+            <span class="field-hint" data-unit-label>ft</span>
+          </label>
+          <div class="slider-pair">
+            <input type="range" class="holo-range" id="widthRange" min="15" max="160" step="1" value="{{ v.get('width', '40') }}" data-sync="width" aria-label="Plot width slider">
+            <input class="input-control" type="number" name="width" id="width" value="{{ v.get('width', '') }}" step="any" min="0" required>
+          </div>
+          <span class="inline-error" data-err="width"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="unit">Unit</label>
+          <select class="select-control" name="unit" id="unit">
+            <option value="ft" {{ 'selected' if v.get('unit') == 'ft' }}>Feet</option>
+            <option value="m" {{ 'selected' if v.get('unit') == 'm' }}>Metres</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="location">District</label>
+          <select class="select-control" name="location" id="location">
+            {% for loc in ["Thrissur", "Ernakulam", "Palakkad", "Kozhikode"] %}
+            <option value="{{ loc }}" {{ 'selected' if v.get('location') == loc }}>{{ loc }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field field-full">
+          <output id="cents" class="field-hint" aria-live="polite"></output>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- STEP 2: HOUSE -->
+    <fieldset class="wizard-step" data-step="2" hidden>
+      <legend class="step-heading">House size &amp; rooms</legend>
+      <p class="step-desc">Built-up area covers all floors combined, not the plot area.</p>
+      <div class="field-grid">
+        <div class="field field-full">
+          <label class="field-label" for="area">
+            <span>House built-up area (all floors, sq ft)</span>
+            <span class="field-hint">300 – 10,000</span>
+          </label>
+          <div class="slider-pair">
+            <input type="range" class="holo-range" id="areaRange" min="300" max="6000" step="50" value="{{ v.get('area', '1500') }}" data-sync="area" aria-label="Built-up area slider">
+            <input class="input-control" type="number" name="area" id="area" value="{{ v.get('area', '') }}" step="any" min="0" required>
+          </div>
+          <span class="inline-error" data-err="area"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="floors">
+            <span>Floors</span>
+            <span class="field-hint">1 – 3</span>
+          </label>
+          <div class="slider-pair">
+            <input type="range" class="holo-range" id="floorsRange" min="1" max="3" step="1" value="{{ v.get('floors', '2') }}" data-sync="floors" aria-label="Floors slider">
+            <input class="input-control" type="number" name="floors" id="floors" value="{{ v.get('floors', '') }}" step="1" min="1" max="3" required>
+          </div>
+          <span class="inline-error" data-err="floors"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="bedrooms">
+            <span>Bedrooms</span>
+            <span class="field-hint">1 – 8</span>
+          </label>
+          <div class="slider-pair">
+            <input type="range" class="holo-range" id="bedroomsRange" min="1" max="8" step="1" value="{{ v.get('bedrooms', '3') }}" data-sync="bedrooms" aria-label="Bedrooms slider">
+            <input class="input-control" type="number" name="bedrooms" id="bedrooms" value="{{ v.get('bedrooms', '') }}" step="1" min="1" max="8" required>
+          </div>
+          <span class="inline-error" data-err="bedrooms"></span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="bathrooms">
+            <span>Bathrooms</span>
+            <span class="field-hint">1 – 8</span>
+          </label>
+          <div class="slider-pair">
+            <input type="range" class="holo-range" id="bathroomsRange" min="1" max="8" step="1" value="{{ v.get('bathrooms', '2') }}" data-sync="bathrooms" aria-label="Bathrooms slider">
+            <input class="input-control" type="number" name="bathrooms" id="bathrooms" value="{{ v.get('bathrooms', '') }}" step="1" min="1" max="8" required>
+          </div>
+          <span class="inline-error" data-err="bathrooms"></span>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- STEP 3: FINISH & BUDGET -->
+    <fieldset class="wizard-step" data-step="3" hidden>
+      <legend class="step-heading">Finish and budget</legend>
+      <p class="step-desc">Choose wall masonry and finish quality. Add a target budget to get cost-saving suggestions.</p>
+
+      <div class="field" style="margin-bottom: 18px;">
+        <span class="field-label">Wall type</span>
+        <div class="card-choices" role="radiogroup" aria-label="Wall type">
+          <label class="choice-card{% if v.get('wall_type', 'Concrete block') == 'Concrete block' %} is-selected{% endif %}">
+            <input type="radio" name="wall_type" value="Concrete block" {% if v.get('wall_type', 'Concrete block') == 'Concrete block' %}checked{% endif %}>
+            <span class="choice-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="8" height="6" rx="1"/><rect x="13" y="5" width="8" height="6" rx="1"/><rect x="3" y="13" width="12" height="6" rx="1"/><rect x="17" y="13" width="4" height="6" rx="1"/></svg>
+            </span>
+            <span class="choice-title">Concrete block</span>
+            <span class="choice-meta">400 × 200 mm face · faster laying</span>
+          </label>
+          <label class="choice-card{% if v.get('wall_type') == 'Burnt clay brick' %} is-selected{% endif %}">
+            <input type="radio" name="wall_type" value="Burnt clay brick" {% if v.get('wall_type') == 'Burnt clay brick' %}checked{% endif %}>
+            <span class="choice-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18v4H3zM3 10h9v4H3zM12 10h9v4h-9zM3 14h18v4H3z"/></svg>
+            </span>
+            <span class="choice-title">Burnt clay brick</span>
+            <span class="choice-meta">9" outer · 4.5" partition</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom: 18px;">
+        <span class="field-label">Finish level</span>
+        <div class="card-choices" role="radiogroup" aria-label="Finish level">
+          <label class="choice-card{% if v.get('finish_level') == 'Basic' %} is-selected{% endif %}">
+            <input type="radio" name="finish_level" value="Basic" {% if v.get('finish_level') == 'Basic' %}checked{% endif %}>
+            <span class="choice-badge">0.8×</span>
+            <span class="choice-title">Basic</span>
+            <span class="choice-meta">Value tiles, fixtures &amp; paint</span>
+          </label>
+          <label class="choice-card{% if v.get('finish_level', 'Standard') == 'Standard' %} is-selected{% endif %}">
+            <input type="radio" name="finish_level" value="Standard" {% if v.get('finish_level', 'Standard') == 'Standard' %}checked{% endif %}>
+            <span class="choice-badge">1.0×</span>
+            <span class="choice-title">Standard</span>
+            <span class="choice-meta">Balanced everyday specs</span>
+          </label>
+          <label class="choice-card{% if v.get('finish_level') == 'Premium' %} is-selected{% endif %}">
+            <input type="radio" name="finish_level" value="Premium" {% if v.get('finish_level') == 'Premium' %}checked{% endif %}>
+            <span class="choice-badge">1.4×</span>
+            <span class="choice-title">Premium</span>
+            <span class="choice-meta">Upgraded fittings &amp; finish</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="budget">
+          <span>Budget in ₹ (optional)</span>
+          <span class="field-hint">Leave blank to skip check</span>
+        </label>
+        <input class="input-control" type="number" name="budget" id="budget" value="{{ v.get('budget', '') }}" step="any" min="0" placeholder="e.g. 2500000">
+        <span class="inline-error" data-err="budget"></span>
+      </div>
+    </fieldset>
+
+    <div class="wizard-actions">
+      <button type="button" class="btn btn-secondary" id="prevBtn" hidden>Back</button>
+      <span class="step-counter" id="stepCounter">Step 1 of 3</span>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="btn btn-primary" id="nextBtn">Next step</button>
+        <button type="submit" class="btn btn-amber" id="submitBtn" hidden>Generate estimate</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Live Holographic Plot Preview -->
+  <aside class="glass glass-refract-edge preview-card" aria-label="Live plot preview">
+    <div class="preview-header">
+      <h2 class="preview-title">Live plot preview</h2>
+      <span class="live-pill">LIVE</span>
+    </div>
+    <div class="plot-svg-wrap">
+      <svg id="plotPreviewSvg" viewBox="0 0 320 240" role="img" aria-label="Live rectangular plot with setbacks"></svg>
+    </div>
+    <div class="preview-metrics">
+      <div class="metric-chip">
+        <small>Plot (land)</small>
+        <strong id="pvSqft">—</strong>
+      </div>
+      <div class="metric-chip">
+        <small>Plot area</small>
+        <strong id="pvCents">—</strong>
+      </div>
+      <div class="metric-chip is-amber">
+        <small>Max / floor</small>
+        <strong id="pvMaxFloor">—</strong>
+      </div>
+      <div class="metric-chip" id="pvPerFloorChip">
+        <small>Your floor size</small>
+        <strong id="pvPerFloor">—</strong>
+      </div>
+    </div>
+    <p class="preview-note" id="pvStatus">Open space shown: 10 ft front, 5 ft rear, 4 ft sides (illustrative setbacks).</p>
+  </aside>
+</div>
+{% endblock %}

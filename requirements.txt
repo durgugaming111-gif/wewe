@@ -1,0 +1,10 @@
+flask
+pandas
+openpyxl
+scikit-learn
+reportlab
+gunicorn
+# only for MySQL:
+pymysql
+# only for tests:
+pytest
